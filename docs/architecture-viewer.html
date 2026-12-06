@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crownfall: Battle Chess — Interactive Architecture Viewer</title>
+  <style>
+    :root {
+      --bg: #09080c;
+      --panel: #131118;
+      --panel-2: #1b1822;
+      --border: rgba(245, 197, 107, 0.22);
+      --gold: #f5c56b;
+      --crimson: #ef4455;
+      --emerald: #34d399;
+      --sky: #60a5fa;
+      --text: #f3ede2;
+      --muted: #9e96a8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .shell {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      background: linear-gradient(90deg, #121017, #19131d);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: rgba(245, 197, 107, 0.16);
+      border: 1px solid rgba(245, 197, 107, 0.45);
+      color: var(--gold);
+      font-weight: 800;
+    }
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .seg {
+      display: inline-flex;
+      background: #0d0b11;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .seg button, .btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .seg button.active {
+      background: rgba(245, 197, 107, 0.18);
+      color: var(--gold);
+    }
+    .seg button.active.fallback {
+      background: rgba(239, 68, 85, 0.22);
+      color: #ff8a96;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .btn:hover { border-color: var(--gold); color: var(--gold); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .step-pill {
+      font-size: 12px;
+      color: var(--gold);
+      background: rgba(245, 197, 107, 0.12);
+      border: 1px solid rgba(245, 197, 107, 0.3);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    }
+    .map-pane {
+      position: relative;
+      padding: 24px;
+      overflow: auto;
+      background:
+        radial-gradient(circle at 20% 25%, rgba(245, 197, 107, 0.08), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(239, 68, 85, 0.09), transparent 48%),
+        var(--bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .canvas-wrap {
+      width: 100%;
+      max-width: 780px;
+    }
+    svg.arch-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .node-card {
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .node-card rect {
+      transition: stroke 0.2s ease, fill 0.2s ease, stroke-width 0.2s ease;
+    }
+    .node-card:hover rect { stroke: var(--gold); }
+    .node-card.selected rect {
+      stroke: var(--gold);
+      stroke-width: 2.6;
+      fill: #241e18;
+    }
+    .node-card.selected.fallback-mode rect {
+      stroke: var(--crimson);
+      fill: #261418;
+    }
+    .edge-path {
+      fill: none;
+      stroke-width: 2.2;
+      transition: stroke 0.25s ease, opacity 0.25s ease;
+    }
+    .detail-pane {
+      padding: 24px 28px;
+      overflow-y: auto;
+      background: var(--panel);
+    }
+    .detail-kicker {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .detail-kicker.fallback { color: #ff8a96; }
+    .detail-title {
+      margin: 6px 0 8px;
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .detail-summary {
+      margin: 0 0 20px;
+      color: #c9c1d3;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    .section {
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .section h3 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+    }
+    .section ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #e4ddf0;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: rgba(245, 197, 107, 0.1);
+      color: var(--gold);
+      border: 1px solid rgba(245, 197, 107, 0.28);
+      padding: 4px 8px;
+      border-radius: 7px;
+    }
+    .legend {
+      margin-top: 14px;
+      display: flex;
+      gap: 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="badge">♛</div>
+        <div>
+          <h1>Crownfall · Architecture Viewer</h1>
+          <div class="subtitle">Interactive Process Map · Next.js 16 + Three.js + Stockfish 19 + Supabase</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Flow Mode">
+          <button id="btnNormal" class="active">Normal Flow</button>
+          <button id="btnFallback">Error / Fallback Paths</button>
+        </div>
+
+        <span class="step-pill" id="stepCounter">Step 1 of 6</span>
+        <button class="btn" id="btnPrev">← Previous</button>
+        <button class="btn" id="btnNext">Next →</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="map-pane">
+        <div class="canvas-wrap">
+          <svg class="arch-svg" viewBox="0 0 760 500" id="archSvg">
+            <defs>
+              <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f5c56b" />
+              </marker>
+              <marker id="arrowCrimson" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4455" />
+              </marker>
+              <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#5e5669" />
+              </marker>
+            </defs>
+
+            <!-- Connectors -->
+            <g id="edgesLayer"></g>
+            <!-- Nodes -->
+            <g id="nodesLayer"></g>
+          </svg>
+        </div>
+        <div class="legend">
+          <span><span class="dot" style="background:#f5c56b"></span>Active Normal Path</span>
+          <span><span class="dot" style="background:#ef4455"></span>Error / Fallback Path</span>
+          <span>Click any node or use Previous / Next to step through execution</span>
+        </div>
+      </section>
+
+      <aside class="detail-pane" id="detailPane"></aside>
+    </main>
+  </div>
+
+  <script>
+    const NODES = [
+      {
+        id: "assets",
+        step: 1,
+        label: "Piece Asset Forge",
+        sub: "Vision Cutout + Obsidian Shader",
+        x: 30, y: 40, w: 205, h: 78,
+        summary: "Transforms the 6 raw ivory-and-gold renders into 12 transparent, pedestal-aligned 512x896 sprites representing the Radiant Order and Obsidian Legion.",
+        actions: [
+          "Extracted neural foreground alpha masks with Apple Vision",
+          "Normalized bounding boxes with feet anchored cleanly to y=0",
+          "Forged volcanic basalt + molten crimson Obsidian variants"
+        ],
+        inputs: ["6 raw 512x1024 WebP warrior portraits in assets/raw/"],
+        steps: [
+          "Run VNGenerateForegroundInstanceMaskRequest per piece",
+          "Tight-crop alpha bounds and anchor onto 512x896 canvas",
+          "Separate ivory marble from gold trim pixels to forge dark faction"
+        ],
+        outputs: ["12 cached transparent PNGs in public/assets/pieces/{light,dark}/"],
+        fallback: [
+          "Preloaded textures use alphaTest depth sorting to avoid WebGL transparency glitches",
+          "Optional tactical chess glyph badges toggle on/off for fast piece identification"
+        ],
+        files: ["scripts/forge-pieces.swift", "src/lib/assets/piece-manifest.ts"]
+      },
+      {
+        id: "auth",
+        step: 2,
+        label: "Supabase Auth & Proxy",
+        sub: "Next.js 16 proxy.ts + RLS",
+        x: 278, y: 40, w: 205, h: 78,
+        summary: "Secures the War Room and Battle Arena with Email + Password authentication and auto-provisions each user's Warlord profile in Postgres.",
+        actions: [
+          "Provisioned Supabase Free Tier (crownfall-db) via Vercel Marketplace",
+          "Wired Next.js 16 proxy.ts for SSR cookie refresh and route gating",
+          "Deployed SQL migration with profiles/matches tables and strict RLS"
+        ],
+        inputs: ["Email & Password credentials", "HTTP request session cookies"],
+        steps: [
+          "Refresh Supabase SSR cookie in src/proxy.ts",
+          "Auto-create profiles row via Postgres on_auth_user_created trigger",
+          "Route authenticated player to War Room (/lobby) or active match"
+        ],
+        outputs: ["Authenticated User Session + ProfileRow + saved MatchRows"],
+        fallback: [
+          "Unauthenticated visits to /lobby or /play redirect to /auth?next=...",
+          "Defensive profile upsert protects users created before schema triggers",
+          "Build-time env guard prevents next build crashes if env vars are absent"
+        ],
+        files: ["src/proxy.ts", "src/lib/supabase/server.ts", "src/app/auth/page.tsx", "supabase/migrations/0001_init.sql"]
+      },
+      {
+        id: "state",
+        step: 3,
+        label: "Battle State Machine",
+        sub: "chess.js + Zustand Store",
+        x: 278, y: 198, w: 205, h: 78,
+        summary: "Enforces authentic FIDE chess legality and orchestrates clean phase transitions between user selection, promotion, animation, AI turn, and checkmate.",
+        actions: [
+          "Built FIDE rules wrapper for legal moves, castling, en passant, and promotion",
+          "Implemented deterministic phase machine (IDLE -> MOVING/DUELING -> AI_THINKING)",
+          "Added duel pacing filters (All / Major / Fast / Off) and instant skip"
+        ],
+        inputs: ["Square clicks", "Promotion piece pick", "Stockfish UCI bestmove"],
+        steps: [
+          "Validate move legality via chess.js without mutating board prematurely",
+          "Determine quiet glide vs choreographed capture duel duration",
+          "Commit SAN/FEN/PGN in completeActiveMotion() and update material trophies"
+        ],
+        outputs: ["Reactive pieces[], highlights, activeMotion payload, and phase"],
+        fallback: [
+          "Clicking anywhere or pressing Space calls skipDuel() to commit immediately",
+          "Illegal moves or clicks during AI_THINKING / DUELING are safely ignored",
+          "Undo pops both AI reply and player move cleanly in 1P mode"
+        ],
+        files: ["src/lib/chess/engine.ts", "src/store/useBattleStore.ts"]
+      },
+      {
+        id: "scene",
+        step: 4,
+        label: "3D Diorama & Duel VFX",
+        sub: "Three.js + R3F v9 + Web Audio",
+        x: 30, y: 198, w: 205, h: 78,
+        summary: "Renders the 60 FPS lit 3D chessboard across 3 selectable arenas, Y-billboarded warrior standees on sculpted pedestals, 6 archetype duels, and procedural SFX.",
+        actions: [
+          "Built 3 atmospheric arenas (Obsidian Forge, Moonlit Sanctum, Sunlit Citadel)",
+          "Engineered 6 procedural combat animations + 18-shard defeat shatter physics",
+          "Built dynamic CameraRig swoops with impact shake + Web Audio SFX synth"
+        ],
+        inputs: ["Battle store pieces & activeMotion", "12 forged PNG textures", "Arena preset"],
+        steps: [
+          "Render 64 beveled PBR tiles with pulsing runes & check danger rings",
+          "Interpolate attacker lunge/vault/spin and defender hitstop stagger in useFrame",
+          "Trigger shockwaves, beams, shatter debris, and synthesized clash audio at impact"
+        ],
+        outputs: ["60 FPS WebGL canvas + completeActiveMotion() handoff at t >= 1"],
+        fallback: [
+          "DPR clamped to [1, 2] and multisampling=0 keep Bloom smooth on integrated GPUs",
+          "AudioContext unlocks safely on user gesture and obeys mute toggle cleanly"
+        ],
+        files: ["src/components/arena/BattleCanvas.tsx", "src/components/arena/PieceStandee3D.tsx", "src/components/arena/DuelEffects3D.tsx", "src/lib/audio/battle-synth.ts"]
+      },
+      {
+        id: "ai",
+        step: 5,
+        label: "Stockfish 19 Web Worker",
+        sub: "Client WASM · 4 AI Tiers",
+        x: 526, y: 198, w: 205, h: 78,
+        summary: "Runs Stockfish 19 Lite single-threaded WASM inside a browser Web Worker for zero-server-CPU opponent moves, live advantage eval, and tactical hints.",
+        actions: [
+          "Staged 1.8 MB single-threaded WASM build into public/engines/",
+          "Calibrated 4 difficulty tiers (Squire ~850 to Overlord 2500+ Elo)",
+          "Parsed UCI centipawn/mate scores for the live Eval Bar and Hint beacon"
+        ],
+        inputs: ["Current board FEN", "Selected AI Tier (1-4) or Hint request"],
+        steps: [
+          "Send Skill Level, UCI_LimitStrength, and depth/movetime to Web Worker",
+          "Stream info score cp/mate updates while engine searches",
+          "Pad minimum natural think time (420-560ms) and return UCI bestmove"
+        ],
+        outputs: ["UCI move dispatched to submitMove() + normalized Eval Bar score"],
+        fallback: [
+          "Worker timeout (moveTime + 3.5s) or WASM init failure automatically engages built-in alpha-beta minimax solver",
+          "AI never stalls the match even in restricted sandbox browsers"
+        ],
+        files: ["src/lib/chess/stockfish-client.ts", "src/lib/chess/ai-tiers.ts", "scripts/setup-stockfish.mjs"]
+      },
+      {
+        id: "db",
+        step: 6,
+        label: "Match API & Chronicle",
+        sub: "Vercel Route Handlers -> Postgres",
+        x: 278, y: 360, w: 205, h: 78,
+        summary: "Persists active game state after every turn so players can resume battles anytime, and updates career W/L/D stats upon checkmate, draw, or resignation.",
+        actions: [
+          "Built POST /api/matches and PATCH /api/matches/[id] on Vercel Fluid Compute",
+          "Wired auto-save after each committed ply and one-time completion tallying",
+          "Built War Room Battle Chronicle with instant Resume and Rematch"
+        ],
+        inputs: ["FEN, PGN, move_count, captures_count, status, result, termination"],
+        steps: [
+          "Verify Supabase authenticated user on every API request",
+          "Persist updated board state to public.matches under RLS",
+          "When transitioning to completed, increment wins/losses/draws & highest tier beaten"
+        ],
+        outputs: ["Persisted MatchRow + updated Warlord career stats on /lobby"],
+        fallback: [
+          "wasAlreadyCompleted guard guarantees stats never double-count on reload",
+          "Network save failures are non-blocking so gameplay remains uninterrupted"
+        ],
+        files: ["src/app/api/matches/route.ts", "src/app/api/matches/[id]/route.ts", "src/components/play/BattleArenaClient.tsx"]
+      }
+    ];
+
+    const EDGES = [
+      { from: "assets", to: "scene", label: "12 PNGs", mode: "normal" },
+      { from: "auth", to: "state", label: "MatchRow", mode: "normal" },
+      { from: "state", to: "scene", label: "activeMotion", mode: "normal" },
+      { from: "scene", to: "state", label: "Click / Done", mode: "normal" },
+      { from: "state", to: "ai", label: "AI_THINKING", mode: "normal" },
+      { from: "ai", to: "state", label: "UCI + Eval", mode: "normal" },
+      { from: "state", to: "db", label: "PATCH FEN", mode: "normal" },
+      { from: "db", to: "auth", label: "W/L/D Stats", mode: "fallback" },
+      { from: "ai", to: "state", label: "Minimax Fallback", mode: "fallback" },
+      { from: "scene", to: "state", label: "Space Skip", mode: "fallback" }
+    ];
+
+    let selectedIndex = 0;
+    let flowMode = "normal";
+
+    const nodesLayer = document.getElementById("nodesLayer");
+    const edgesLayer = document.getElementById("edgesLayer");
+    const detailPane = document.getElementById("detailPane");
+    const stepCounter = document.getElementById("stepCounter");
+    const btnNormal = document.getElementById("btnNormal");
+    const btnFallback = document.getElementById("btnFallback");
+    const btnPrev = document.getElementById("btnPrev");
+    const btnNext = document.getElementById("btnNext");
+
+    function centerOf(n) {
+      return { x: n.x + n.w / 2, y: n.y + n.h / 2 };
+    }
+
+    function renderGraph() {
+      edgesLayer.innerHTML = "";
+      nodesLayer.innerHTML = "";
+
+      const activeNode = NODES[selectedIndex];
+
+      EDGES.forEach((e, idx) => {
+        const a = NODES.find(n => n.id === e.from);
+        const b = NODES.find(n => n.id === e.to);
+        const ca = centerOf(a);
+        const cb = centerOf(b);
+
+        const isFallbackEdge = e.mode === "fallback";
+        const isHighlighted =
+          (flowMode === "fallback" && isFallbackEdge) ||
+          (flowMode === "normal" && !isFallbackEdge && (e.from === activeNode.id || e.to === activeNode.id));
+
+        const offset = idx % 2 === 0 ? -18 : 18;
+        const mx = (ca.x + cb.x) / 2 + (ca.y === cb.y ? 0 : offset);
+        const my = (ca.y + cb.y) / 2 + (ca.x === cb.x ? 0 : offset);
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${ca.x} ${ca.y} Q ${mx} ${my} ${cb.x} ${cb.y}`);
+        path.setAttribute("class", "edge-path");
+        path.setAttribute(
+          "stroke",
+          isFallbackEdge
+            ? flowMode === "fallback" ? "#ef4455" : "rgba(239,68,85,0.22)"
+            : isHighlighted ? "#f5c56b" : "#4b4456"
+        );
+        if (isFallbackEdge) path.setAttribute("stroke-dasharray", "6 5");
+        path.setAttribute(
+          "marker-end",
+          isFallbackEdge
+            ? "url(#arrowCrimson)"
+            : isHighlighted ? "url(#arrowGold)" : "url(#arrowMuted)"
+        );
+        edgesLayer.appendChild(path);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", mx);
+        txt.setAttribute("y", my - 4);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("font-size", "10.5");
+        txt.setAttribute("font-weight", "600");
+        txt.setAttribute(
+          "fill",
+          isFallbackEdge
+            ? flowMode === "fallback" ? "#ff98a3" : "rgba(255,152,163,0.35)"
+            : isHighlighted ? "#ffe3a3" : "#7e758a"
+        );
+        txt.textContent = e.label;
+        edgesLayer.appendChild(txt);
+      });
+
+      NODES.forEach((n, idx) => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const isSelected = idx === selectedIndex;
+        g.setAttribute(
+          "class",
+          `node-card ${isSelected ? "selected" : ""} ${flowMode === "fallback" ? "fallback-mode" : ""}`
+        );
+        g.addEventListener("click", () => {
+          selectedIndex = idx;
+          render();
+        });
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", n.x);
+        rect.setAttribute("y", n.y);
+        rect.setAttribute("width", n.w);
+        rect.setAttribute("height", n.h);
+        rect.setAttribute("rx", "14");
+        rect.setAttribute("fill", "#17141e");
+        rect.setAttribute("stroke", "rgba(245,197,107,0.28)");
+        rect.setAttribute("stroke-width", "1.4");
+        g.appendChild(rect);
+
+        const pill = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        pill.setAttribute("cx", n.x + 22);
+        pill.setAttribute("cy", n.y + 24);
+        pill.setAttribute("r", "11");
+        pill.setAttribute("fill", isSelected ? (flowMode === "fallback" ? "#ef4455" : "#f5c56b") : "#2a2535");
+        g.appendChild(pill);
+
+        const num = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        num.setAttribute("x", n.x + 22);
+        num.setAttribute("y", n.y + 28);
+        num.setAttribute("text-anchor", "middle");
+        num.setAttribute("font-size", "11");
+        num.setAttribute("font-weight", "800");
+        num.setAttribute("fill", isSelected ? "#09080c" : "#d8d0e2");
+        num.textContent = n.step;
+        g.appendChild(num);
+
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        title.setAttribute("x", n.x + 42);
+        title.setAttribute("y", n.y + 29);
+        title.setAttribute("font-size", "13.5");
+        title.setAttribute("font-weight", "700");
+        title.setAttribute("fill", "#f6f0e4");
+        title.textContent = n.label;
+        g.appendChild(title);
+
+        const sub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        sub.setAttribute("x", n.x + 16);
+        sub.setAttribute("y", n.y + 56);
+        sub.setAttribute("font-size", "11.5");
+        sub.setAttribute("fill", "#a49cb0");
+        sub.textContent = n.sub;
+        g.appendChild(sub);
+
+        nodesLayer.appendChild(g);
+      });
+    }
+
+    function renderDetails() {
+      const n = NODES[selectedIndex];
+      const isFb = flowMode === "fallback";
+      stepCounter.textContent = `Step ${n.step} of ${NODES.length}`;
+      btnPrev.disabled = selectedIndex === 0;
+      btnNext.disabled = selectedIndex === NODES.length - 1;
+
+      detailPane.innerHTML = `
+        <div class="detail-kicker ${isFb ? "fallback" : ""}">
+          Process ${n.step} · ${isFb ? "Error & Fallback Safeguards" : "Primary Execution Flow"}
+        </div>
+        <h2 class="detail-title">${n.label}</h2>
+        <p class="detail-summary">${n.summary}</p>
+
+        <div class="section">
+          <h3>Actions Taken</h3>
+          <ul>${n.actions.map(i => `<li>${i}</li>`).join("")}</ul>
+        </div>
+
+        ${isFb ? `
+          <div class="section" style="border-color: rgba(239,68,85,0.45); background: rgba(239,68,85,0.08);">
+            <h3 style="color:#ff98a3;">Error Handling & Fallbacks</h3>
+            <ul>${n.fallback.map(i => `<li>${i}</li>`).join("")}</ul>
+          </div>
+        ` : `
+          <div class="section">
+            <h3>Inputs & Triggers</h3>
+            <ul>${n.inputs.map(i => `<li>${i}</li>`).join("")}</ul>
+          </div>
+          <div class="section">
+            <h3>Internal Mechanics</h3>
+            <ul>${n.steps.map(i => `<li>${i}</li>`).join("")}</ul>
+          </div>
+          <div class="section">
+            <h3>Outputs & Handoffs</h3>
+            <ul>${n.outputs.map(i => `<li>${i}</li>`).join("")}</ul>
+          </div>
+        `}
+
+        <div class="section">
+          <h3>Files Created / Wired</h3>
+          <div class="chips">${n.files.map(f => `<span class="chip">${f}</span>`).join("")}</div>
+        </div>
+      `;
+    }
+
+    function render() {
+      btnNormal.classList.toggle("active", flowMode === "normal");
+      btnFallback.classList.toggle("active", flowMode === "fallback");
+      btnFallback.classList.toggle("fallback", flowMode === "fallback");
+      renderGraph();
+      renderDetails();
+    }
+
+    btnNormal.onclick = () => { flowMode = "normal"; render(); };
+    btnFallback.onclick = () => { flowMode = "fallback"; render(); };
+    btnPrev.onclick = () => { if (selectedIndex > 0) { selectedIndex--; render(); } };
+    btnNext.onclick = () => { if (selectedIndex < NODES.length - 1) { selectedIndex++; render(); } };
+
+    render();
+  </script>
+</body>
+</html>

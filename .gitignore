@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env*.local
+.vercel/
+playwright-report/
+test-results/
+public/engines/
+!public/engines/.gitkeep
+*.tsbuildinfo
+.DS_Store
